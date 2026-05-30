@@ -2,6 +2,8 @@ const { default: mongoose } = require("mongoose")
 const userModel = require("../models/userModel")
 const bcrypt = require("bcryptjs")
 const jwt = require("jsonwebtoken")
+const sendEmail = require("../utils/sendEmail")
+const generateOTP = require("../utils/generateOTP")
 
 async function signupController(req, res) {
     const { email, password } = req.body
@@ -25,17 +27,28 @@ async function signupController(req, res) {
 
         const hashPassword = await bcrypt.hash(password, 10)
 
+        const otp = generateOTP()
+
         const user = await userModel.create({
             email,
-            password: hashPassword
+            password: hashPassword,
+            otp
         })
 
+        const result = await sendEmail(email, otp)
+        console.log("result email js", result)
+        if(result !== "OK"){
+            return res.status(400).json({
+                error: result
+            })
+        }
+
         return res.json({
-            message: "User is created"
+            message: "User created. Please verify the user."
         })
     }
     catch (err) {
-
+        console.log("err", err)
         return res.status(400).json({
             error: err
         })
@@ -68,10 +81,17 @@ async function signinController(req, res) {
         })
     }
 
+    if(!user.isVerified){
+        return res.status(401).json({
+            message: "User is not verified yet."
+        })
+    }
+
 
     const token = jwt.sign({
         id: user._id,
         email: user.email,
+        isVerified: user.isVerified
     }, process.env.JWT_SECRET, {
         expiresIn: "1d"
     })
@@ -83,7 +103,44 @@ async function signinController(req, res) {
 
 }
 
+async function verifyController(req, res) {
+    const { email, otp } = req.body
+
+    const user = await userModel.findOne({
+        email
+    })
+
+    if(!user){
+        return res.status(400).json({
+            error: `User with ${email} email does not exist.`
+        })
+    }
+
+    if(user.isVerified){
+        return res.json({
+            message: "User is already verified. Please proceed with signin."
+        })
+    }
+
+    if (otp !== user.otp) {
+        return res.status(400).json({
+            error: "Incorrect OTP."
+        })
+    }
+
+    await user.updateOne({
+        isVerified: true,
+        otp: null
+    })
+
+    return res.json({
+        message: "User verified. Please log in."
+    })
+
+}
+
 module.exports = {
     signupController,
-    signinController
+    signinController,
+    verifyController
 }

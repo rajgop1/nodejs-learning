@@ -1,17 +1,35 @@
 const express = require("express")
 const app = express()
 const dotenv = require("dotenv")
+const helmet = require("helmet")
+const cors = require("cors")
 const { default: mongoose } = require("mongoose")
-const { signinRoute, signupRoute } = require("./routes/authRoute")
-
+const { signinRoute, signupRoute, verifyRoute } = require("./routes/authRoute")
+const { getUsers } = require("./routes/userRoute")
+const rateLimit = require("express-rate-limit")
 dotenv.config()
 
 const PORT = process.env.PORT
 const MONGODB_URI = process.env.MONGODB_URI
 
+app.use(helmet())
+app.use(cors())
+
+const MAX_LIMIT = 100
+const MINUTES = 15 * 60 * 1000
+
+const limiter = rateLimit({
+    windowMs: MINUTES,
+    max: MAX_LIMIT,
+    message: "Too Many requests" 
+})
+
+app.use(limiter)
 app.use(express.json())
 app.use("/api/auth", signupRoute)
 app.use("/api/auth", signinRoute)
+app.use("/api/auth", verifyRoute)
+app.use("/api", getUsers)
 
 async function connectMongoAndStartServer() {
     try {

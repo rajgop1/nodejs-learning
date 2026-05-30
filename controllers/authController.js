@@ -105,7 +105,6 @@ async function signinController(req, res) {
 
 async function verifyController(req, res) {
     const { email, otp } = req.body
-
     const user = await userModel.findOne({
         email
     })

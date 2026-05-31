@@ -43,7 +43,7 @@ async function signupController(req, res) {
             })
         }
 
-        return res.json({
+        return res.status(201).json({
             message: "User created. Please verify the user."
         })
     }
